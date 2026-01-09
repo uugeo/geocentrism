@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>プトレマイオス宇宙：惑星の運動の軌跡</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {
+  margin: 0;
+  background: black;
+  color: white;
+  font-family: sans-serif;
+}
+h1 {
+  margin: 8px;
+  font-size: 20px;
+}
+.controls {
+  margin: 8px;
+}
+canvas {
+  display: block;
+  background: black;
+}
+</style>
+</head>
+
+<body>
+<h1>プトレマイオスの宇宙：惑星の運動の軌跡</h1>
+
+<div class="controls">
+  <label>
+    時間速度
+    <input type="range" id="speed" min="1" max="100" value="20">
+  </label>
+  <label>
+    周転円表示
+    <input type="checkbox" id="epicycle" checked>
+  </label>
+  <button onclick="reset()">リセット</button>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight * 0.8;
+}
+window.addEventListener("resize", resize);
+resize();
+
+const cx = () => canvas.width / 2;
+const cy = () => canvas.height / 2;
+
+let time = 0;
+let timeScale = 0.02;
+
+const planets = [
+  {
+    name: "Mercury",
+    R: 120,
+    r: 35,
+    omegaD: 0.035,
+    omegaE: 0.18,
+    color: "#aaaaaa",
+    trail: []
+  },
+  {
+    name: "Venus",
+    R: 160,
+    r: 40,
+    omegaD: 0.025,
+    omegaE: 0.14,
+    color: "#ffd700",
+    trail: []
+  },
+  {
+    name: "Mars",
+    R: 220,
+    r: 65,
+    omegaD: 0.018,
+    omegaE: -0.08,
+    color: "#ff5555",
+    trail: []
+  },
+  {
+    name: "Jupiter",
+    R: 300,
+    r: 50,
+    omegaD: 0.012,
+    omegaE: -0.04,
+    color: "#ffb347",
+    trail: []
+  }
+];
+
+function drawEarth() {
+  ctx.beginPath();
+  ctx.arc(cx(), cy(), 6, 0, Math.PI * 2);
+  ctx.fillStyle = "deepskyblue";
+  ctx.fill();
+  ctx.fillText("Earth", cx() + 8, cy() - 8);
+}
+
+function drawOrbitCircles(planet) {
+  // 従円（常時）
+  ctx.beginPath();
+  ctx.arc(cx(), cy(), planet.R, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255,255,255,0.15)";
+  ctx.setLineDash([]);
+  ctx.stroke();
+
+  // 周転円（表示のみ切替）
+  if (document.getElementById("epicycle").checked) {
+    const xd = planet.R * Math.cos(time * planet.omegaD);
+    const yd = planet.R * Math.sin(time * planet.omegaD);
+
+    ctx.beginPath();
+    ctx.arc(cx() + xd, cy() + yd, planet.r, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,255,255,0.15)";
+    ctx.stroke();
+  }
+}
+
+function drawPlanet(planet) {
+  // 常にフルモデルで位置計算
+  const xd = planet.R * Math.cos(time * planet.omegaD);
+  const yd = planet.R * Math.sin(time * planet.omegaD);
+  const xe = planet.r * Math.cos(time * planet.omegaE);
+  const ye = planet.r * Math.sin(time * planet.omegaE);
+
+  const x = cx() + xd + xe;
+  const y = cy() + yd + ye;
+
+  // 軌跡（消さずに蓄積）
+  planet.trail.push({ x, y });
+
+  ctx.beginPath();
+  planet.trail.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = planet.color;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 惑星本体
+  ctx.beginPath();
+  ctx.arc(x, y, 4, 0, Math.PI * 2);
+  ctx.fillStyle = planet.color;
+  ctx.fill();
+
+  ctx.fillText(planet.name, x + 6, y - 6);
+}
+
+function reset() {
+  time = 0;
+  planets.forEach(p => p.trail = []);
+}
+
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  drawEarth();
+  planets.forEach(p => {
+    drawOrbitCircles(p);
+    drawPlanet(p);
+  });
+
+  time += timeScale;
+  requestAnimationFrame(animate);
+}
+
+document.getElementById("speed").addEventListener("input", e => {
+  timeScale = e.target.value * 0.001;
+});
+
+reset();
+animate();
+</script>
+</body>
+</html>
